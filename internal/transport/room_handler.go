@@ -2,6 +2,7 @@ package transport
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -24,34 +25,46 @@ func NewRoomHandler(svc *service.RoomService) *RoomHandler {
 
 func (h *RoomHandler) Routes() http.Handler {
 	r := chi.NewRouter()
-
 	r.Use(middleware.Logger)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
 
-	r.Post("/rooms", h.createRoom)
-	r.Get("/rooms/{roomId}", h.getRoom)
+	r.Route("/api", func(r chi.Router) {
+		r.Post("/rooms", h.createRoom)
+		r.Get("/rooms/{roomId}", h.getRoom)
+		r.Post("/rooms/{roomId}/join", h.joinRoom)
+		r.Post("/rooms/{roomId}/start", h.startVoting)
+		r.Post("/rooms/{roomId}/vote", h.submitVote)
+		r.Post("/rooms/{roomId}/reveal", h.reveal)
+	})
 
-	r.Post("/rooms/{roomId}/join", h.joinRoom)
-	r.Post("/rooms/{roomId}/start", h.startVoting)
-	r.Post("/rooms/{roomId}/vote", h.submitVote)
-	r.Post("/rooms/{roomId}/reveal", h.reveal)
+	fs := http.FileServer(http.Dir("./web"))
+	r.Handle("/*", fs)
 
 	return r
 }
 
 func (h *RoomHandler) createRoom(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("CREATE ROOM CALLED")
+
 	var req domain.CreateRoomRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Println("JSON ERROR:", err)
 		http.Error(w, "invalid json", http.StatusBadRequest)
 		return
 	}
 
+	fmt.Println("REQ:", req)
+
 	room, err := h.svc.CreateRoom(r.Context(), req)
 	if err != nil {
+		fmt.Println("SERVICE ERROR:", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
+	fmt.Println("ROOM CREATED:", room)
+
 	writeJSON(w, room, http.StatusCreated)
 }
 
@@ -161,5 +174,9 @@ func parseRoomID(w http.ResponseWriter, raw string) (domain.RoomId, bool) {
 func writeJSON(w http.ResponseWriter, v any, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+
+	err := json.NewEncoder(w).Encode(v)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }
