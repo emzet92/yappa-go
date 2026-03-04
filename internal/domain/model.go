@@ -14,7 +14,7 @@ var (
 	ErrCannotRevealNow         = errors.New("cannot reveal votes now")
 )
 
-// Option[T] – funkcyjny odpowiednik Scala Option
+// Option[T]
 type Option[T any] struct {
 	ok bool
 	v  T
@@ -56,16 +56,16 @@ func NewParticipant(id ParticipantId, name string, isAdmin bool) Participant {
 
 // Round
 type Round struct {
-	ID         uuid.UUID                `json:"id"`
-	Votes      map[ParticipantId]string `json:"votes"`
-	StartedAt  time.Time                `json:"startedAt"`
-	RevealedAt Option[time.Time]        `json:"revealedAt"`
+	ID         uuid.UUID         `json:"id"`
+	Votes      map[string]string `json:"votes"`
+	StartedAt  time.Time         `json:"startedAt"`
+	RevealedAt Option[time.Time] `json:"revealedAt"`
 }
 
 func NewRound(now time.Time) Round {
 	return Round{
 		ID:         uuid.New(),
-		Votes:      map[ParticipantId]string{},
+		Votes:      map[string]string{},
 		StartedAt:  now,
 		RevealedAt: None[time.Time](),
 	}
@@ -73,7 +73,7 @@ func NewRound(now time.Time) Round {
 
 func (r Round) SubmitVote(pid ParticipantId, value string) Round {
 	newVotes := cloneVotes(r.Votes)
-	newVotes[pid] = value
+	newVotes[pid.Value.String()] = value
 	r.Votes = newVotes
 	return r
 }
@@ -93,24 +93,24 @@ func (r Round) Results() map[string]int {
 
 // Room
 type Room struct {
-	ID           RoomId                        `json:"id"`
-	RoomName     string                        `json:"roomName"`
-	State        RoomState                     `json:"state"`
-	Participants map[ParticipantId]Participant `json:"participants"`
-	CurrentRound Option[Round]                 `json:"currentRound"`
+	ID           RoomId                 `json:"id"`
+	RoomName     string                 `json:"roomName"`
+	State        RoomState              `json:"state"`
+	Participants map[string]Participant `json:"participants"`
+	CurrentRound Option[Round]          `json:"currentRound"`
 }
 
 func (r Room) Join(name string) Room {
 	p := NewParticipant(NewParticipantId(), name, false)
 	parts := cloneParticipants(r.Participants)
-	parts[p.ID] = p
+	parts[p.ID.Value.String()] = p
 	r.Participants = parts
 	return r
 }
 
 func (r Room) RemoveParticipant(pid ParticipantId) Room {
 	parts := cloneParticipants(r.Participants)
-	delete(parts, pid)
+	delete(parts, pid.Value.String())
 	r.Participants = parts
 	return r
 }
@@ -134,9 +134,11 @@ func (r Room) SubmitVote(pid ParticipantId, value string) (Room, error) {
 	if r.State != RoomVoting || !ok {
 		return Room{}, ErrVotingNotActive
 	}
-	if _, inRoom := r.Participants[pid]; !inRoom {
+
+	if _, inRoom := r.Participants[pid.Value.String()]; !inRoom {
 		return Room{}, ErrParticipantNotInRoom
 	}
+
 	updated := round.SubmitVote(pid, value)
 	r.CurrentRound = Some(updated)
 	return r, nil
@@ -147,6 +149,7 @@ func (r Room) Reveal(now time.Time) (Room, error) {
 	if r.State != RoomVoting || !ok {
 		return Room{}, ErrCannotRevealNow
 	}
+
 	revealed := round.Reveal(now)
 	r.State = RoomRevealed
 	r.CurrentRound = Some(revealed)
@@ -164,15 +167,17 @@ func (r Room) AllParticipantsVoted() bool {
 	if !ok {
 		return false
 	}
+
 	for pid := range r.Participants {
 		if _, voted := round.Votes[pid]; !voted {
 			return false
 		}
 	}
+
 	return true
 }
 
-// Requests/DTO
+// Requests / DTO
 type CreateRoomRequest struct {
 	RoomName  string `json:"roomName"`
 	OwnerName string `json:"ownerName"`
@@ -189,32 +194,35 @@ type SubmitVoteRequest struct {
 
 func CreateRoom(req CreateRoomRequest) Room {
 	owner := NewParticipant(NewParticipantId(), req.OwnerName, true)
+
 	return Room{
 		ID:           NewRoomId(),
 		RoomName:     req.RoomName,
 		State:        RoomWaiting,
-		Participants: map[ParticipantId]Participant{owner.ID: owner},
+		Participants: map[string]Participant{owner.ID.Value.String(): owner},
 		CurrentRound: None[Round](),
 	}
 }
 
 // helpers
-func cloneVotes(m map[ParticipantId]string) map[ParticipantId]string {
+func cloneVotes(m map[string]string) map[string]string {
 	if m == nil {
-		return map[ParticipantId]string{}
+		return map[string]string{}
 	}
-	cp := make(map[ParticipantId]string, len(m))
+
+	cp := make(map[string]string, len(m))
 	for k, v := range m {
 		cp[k] = v
 	}
 	return cp
 }
 
-func cloneParticipants(m map[ParticipantId]Participant) map[ParticipantId]Participant {
+func cloneParticipants(m map[string]Participant) map[string]Participant {
 	if m == nil {
-		return map[ParticipantId]Participant{}
+		return map[string]Participant{}
 	}
-	cp := make(map[ParticipantId]Participant, len(m))
+
+	cp := make(map[string]Participant, len(m))
 	for k, v := range m {
 		cp[k] = v
 	}
