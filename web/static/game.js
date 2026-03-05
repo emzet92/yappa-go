@@ -100,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!name) return;
 
     try {
-      const res = await fetch(`/room/${roomId}/join`, {
+      const res = await fetch(`/api/rooms/${roomId}/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name })
@@ -109,10 +109,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!res.ok) { alert("Failed to join room"); return; }
 
       const room = await res.json();
-      const me = room.participants.find(p => p.name === name);
+      const me = Object.values(room.participants).find(p => p.name === name);
+      console.log("kurwa room", room, Object.values(room.participants))
+
       if (me) {
-        setParticipantCookie(roomId, me.id, me.name);
-        currentParticipant = { participantId: me.id, name: me.name };
+        console.log('kurwa mee', me)
+        setParticipantCookie(roomId, me.id.Value, me.name);
+        currentParticipant = { participantId: me.id.Value, name: me.name };
       }
 
       document.getElementById("joinModal").style.display = "none";
@@ -162,8 +165,9 @@ function renderControls(room) {
   const panel = document.querySelector(".controls-panel");
   panel.innerHTML = "<h3>Host Controls</h3>";
 
-  const me = room.participants.find(p => p.id === currentParticipant?.participantId);
-  if (!me?.isAdmin){
+  const me = Object.values(room.participants).find(p => p.id.Value === currentParticipant?.participantId);
+  console.log("kurwa cwelu jebany w dupe chuju", me);
+  if (!me?.isAdmin) {
     const el = document.getElementById('host-control');
     el.hidden = true;
 
@@ -197,8 +201,8 @@ function renderControls(room) {
 function renderParticipants(room) {
   const usersBar = document.querySelector(".users-bar");
   usersBar.innerHTML = "";
-
-  room.participants.forEach(p => {
+  console.log('kurwa room', room);
+  Object.values(room.participants).forEach(p => {
     const badge = document.createElement("div");
     badge.className = "user-badge";
     badge.innerHTML = `<div class="user-dot"></div> ${p.name}`;
@@ -222,7 +226,7 @@ function renderVotes(room) {
     for (const participantId in votes) {
       const value = votes[participantId];
       if (!grouped[value]) grouped[value] = [];
-      const participant = room.participants.find(p => p.id === participantId);
+      const participant = room.participants.find(p => p.Value === participantId);
       if (participant) grouped[value].push(participant.name);
     }
 
@@ -248,7 +252,7 @@ function renderVotes(room) {
     });
   } else {
     Object.keys(votes).forEach(participantId => {
-      const participant = room.participants.find(p => p.id === participantId);
+      const participant = room.participants.find(p => p.id.Value === participantId);
       if (!participant) return;
 
       const group = document.createElement("div");

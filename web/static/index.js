@@ -1,4 +1,5 @@
 function setParticipantCookie(roomId, participantId, name) {
+  console.log("roomID", roomId);
   const value = JSON.stringify({ roomId, participantId, name });
   document.cookie = `yappa_participant=${encodeURIComponent(value)}; path=/; max-age=86400; SameSite=Lax`;
 }
@@ -31,12 +32,13 @@ document.getElementById("createRoomForm").addEventListener("submit", async funct
     const data = await response.json();
 
     // Owner is automatically added as the first participant
-    const me = data.participants.find(p => p.name === nickname) || data.participants[0];
+    const me = Object.values(data.participants).find(p => p.name === nickname) || data.participants[0];
+    console.log("sram ci na matkę", me);
     if (me) {
-      setParticipantCookie(data.id, me.id, me.name);
+      setParticipantCookie(data.id, me.id.Value, me.name);
     }
 
-    window.location.href = `/game?id=${data.id}`;
+    window.location.href = `/game.html?id=${data.id.Value}`;
 
   } catch (error) {
     console.error("Error creating room:", error);
